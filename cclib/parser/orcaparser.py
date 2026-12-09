@@ -644,7 +644,9 @@ Dispersion correction           -0.016199959
         # Max. Displacement        TolMAXD  ....  4.0000e-03 bohr
         # RMS Displacement         TolRMSD  ....  2.0000e-03 bohr
         #
-        if line[25:50] == "Geometry Optimization Run":
+        # NEB-TS jobs print "* TS OPTIMIZATION *" instead for the TS search after the NEB,
+        # followed by the same settings and tolerances block. CLAUDE/My Fix
+        if line[25:50] == "Geometry Optimization Run" or line.strip("* \n") == "TS OPTIMIZATION":
             self.skip_lines(inputfile, ["s", "b"])
             line = next(inputfile)
             while line[0:23] != "Convergence Tolerances:":
@@ -681,8 +683,14 @@ Dispersion correction           -0.016199959
         # Will constrain atom 0 coordinate 3 
         if line[24:58] == "ORCA OPTIMIZATION COORDINATE SETUP":
                     line = next(inputfile)
-                    # Go through lines until being told what is being constraint
-                    while "Will constrain" not in line:
+                    # Go through lines until being told what is being constraint, but stop at
+                    # the end of the setup section if there are no constraints (otherwise this
+                    # reads to the end of the file). The line we stop on is left in `line` so the
+                    # blocks below (e.g. Redundant Internal Coordinates) still see it.
+                    while "Will constrain" not in line and not any(
+                        marker in line
+                        for marker in ("Redundant Internal Coordinates", "GEOMETRY OPTIMIZATION CYCLE")
+                    ):
                         line = next(inputfile)
                     # Found contraints so store them
                     while "Will constrain" in line:
@@ -720,7 +728,9 @@ Dispersion correction           -0.016199959
                     while ")" not in constraint and cl_index < len(constraint_line):
                         constraint += line.split()[cl_index]
                         cl_index += 1
-                    self.append_attribute("frozen",constraint)  
+                    # This table is reprinted every cycle, so skip constraints already stored
+                    if constraint not in getattr(self, "frozen", []):
+                        self.append_attribute("frozen", constraint)
                 line = next(inputfile)                     
 
 
