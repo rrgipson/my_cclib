@@ -89,10 +89,11 @@ class XYZ(filewriter.Writer):
             raise ValueError("_xyz_from_ccdata: can't use wrap around index")
 
         atomcoords = self.ccdata.atomcoords[index]
+        # Some parsers (e.g. Gaussian) store one comment per job rather than one per
+        # geometry, so fall back to the last comment when there is no matching one.
+        comments = self.ccdata.metadata.get("comments", [])
         existing_comment = (
-            ""
-            if "comments" not in self.ccdata.metadata
-            else self.ccdata.metadata["comments"]#[index]
+            comments[index] if index < len(comments) else (comments[-1] if comments else "")
         )
 
         geometry_num = index + 1
